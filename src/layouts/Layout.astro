@@ -33,7 +33,7 @@ const {
   description,
   path = '',
   alternates = Object.fromEntries(allLangs.map((l) => [l, path])) as Record<Lang, string>,
-  ogImage = '/og-image.png',
+  ogImage = `/og/${lang}.png`,
   jsonLd,
   noindex = false,
   appBanner,
@@ -102,6 +102,10 @@ const jsonLdArray = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta property="og:description" content={description} />
     <meta property="og:url" content={ogUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    <!-- Both the per-language cards (public/og/) and the invitation cards (lib/card.ts) are 1200×630. -->
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
     <meta property="og:locale" content={ogLocale} />
     {ogLocaleAlts.map((l) => <meta property="og:locale:alternate" content={l} />)}
 

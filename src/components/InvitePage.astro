@@ -265,7 +265,7 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
   htmlLang={lang === 'pt' ? 'pt-BR' : undefined}
   title={title}
   description={description}
-  ogImage={invite ? `/card/${firestore ? 's/' : ''}${data}/${cardQuery}` : '/og-image.png'}
+  ogImage={invite ? `/card/${firestore ? 's/' : ''}${data}/${cardQuery}` : undefined}
   noindex={true}
   appBanner={appBanner}
 >

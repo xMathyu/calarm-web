@@ -35,7 +35,7 @@ src/
     utils.ts             → traductor `t()` y helpers de rutas localizadas
   styles/global.css      → sistema de diseño compartido
   assets/images/         → imágenes optimizadas en build (WebP/AVIF)
-public/                  → archivos servidos tal cual (favicon, og-image, robots.txt,
+public/                  → archivos servidos tal cual (favicon, og/, robots.txt,
                            pitch-deck.html y sus assets crudos)
 ```
 
@@ -55,6 +55,6 @@ El **español vive en la raíz** (`/`) y el **inglés bajo `/en/`** — cada idi
 ## Notas
 
 - El **dominio canónico** está en `astro.config.mjs` (`site`). Cámbialo si cambia el dominio.
-- La **imagen Open Graph** (`public/og-image.png`) se generó desde `screenshots/01-deck.png`. Para una OG ideal usa 1200×630 px.
+- Las **imágenes Open Graph** (`public/og/<idioma>.png`, 1200×630) las dibuja `node scripts/og-images.mjs` con Chrome sin ventana. Vuelve a correrlo si cambia el titular de la portada.
 - El **pitch deck** se conserva como archivo estático en `/pitch-deck.html` (excluido del sitemap y del indexado en `robots.txt`).
 - Los archivos HTML originales se conservan en [`legacy/`](legacy/) como referencia.
