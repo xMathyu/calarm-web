@@ -1,7 +1,9 @@
 ---
 /**
  * Invitation landing page — what someone sees when they tap a Calarmi invite,
- * to an alarm (`/i/`) or to a countdown (`/c/`).
+ * to an alarm (`/i/`) or to a countdown (`/c/`), both shared through CloudKit,
+ * or, since app 1.1, a Firestore invitation (`/s/`) to an alarm, a countdown
+ * or a trusted-people list, which works on iPhone and Android.
  *
  * On a device with Calarmi installed this page is never drawn: the universal
  * link hands the URL straight to the app. It exists for everyone else, so it is
@@ -14,6 +16,8 @@
  * The page routes decode the link and set the status; this draws it.
  */
 import Layout from '../layouts/Layout.astro';
+import AndroidBetaButton from './AndroidBetaButton.astro';
+import type { InviteKind } from '../lib/firestore';
 import {
   appSegment,
   daysUntil,
@@ -25,43 +29,74 @@ import {
 } from '../lib/invite';
 import { ALARM_CLOCK_GLYPH, HOURGLASS_GLYPH, glyphFor } from '../lib/icons';
 import { APP_STORE_URL, APP_STORE_ID } from '../lib/appStore';
+import { PLAY_PACKAGE } from '../lib/playStore';
+import { pageHref } from '../i18n/utils';
 
 interface Props {
   /** The invitation, or null for a malformed or withdrawn one. */
   invite: InvitePayload | null;
-  /** The link's raw data segment, passed on to the card and the app. */
+  /** The link's raw data segment (a checked token for `s`), passed on to the card and the app. */
   data: string;
-  /** Which door the link came through: `i` alarms, `c` countdowns. */
-  path: 'i' | 'c';
+  /** Which door the link came through: `i` alarms, `c` countdowns, `s` Firestore invitations. */
+  path: 'i' | 'c' | 's';
+  /** What a Firestore invitation is for; `i` and `c` links say it with their path. */
+  kind?: InviteKind;
   /** The alarm's photo, already validated. */
   photo?: Buffer;
   /** Query string for the card's URL (see `LoadedInvite.cardQuery`). */
   cardQuery: string;
-  /** CloudKit didn't answer: show a generic invitation, not an error. */
+  /** CloudKit (or Firestore) didn't answer: show a generic invitation, not an error. */
   unavailable?: boolean;
 }
 
 const { invite, data, path, photo, cardQuery, unavailable = false } = Astro.props;
-const isCountdown = path === 'c';
+const kind: InviteKind = Astro.props.kind ?? (path === 'c' ? 'countdown' : 'alarm');
+const isCountdown = kind === 'countdown';
+const isDelegation = kind === 'delegation';
+// Firestore invitations (app 1.1+) open on iPhone and Android, and accepting
+// one needs an account; the CloudKit ones are iPhone-only and need none.
+const firestore = path === 's';
 
 const lang = invite?.l ?? 'es';
 const tint = invite?.c ?? '#f16826';
 
+/** This invitation's kind's own words. */
+function byKind<T>(texts: Record<InviteKind, T>): T {
+  return texts[kind];
+}
+
 const pt = {
-  eyebrow: isCountdown ? 'Convite para uma contagem regressiva' : 'Convite para um alarme',
+  eyebrow: byKind({
+    alarm: 'Convite para um alarme',
+    countdown: 'Convite para uma contagem regressiva',
+    delegation: 'Convite de pessoa de confiança',
+  }),
   description: (w: string) =>
-    isCountdown
-      ? `${w} · Abra no Calarmi para acompanhar a contagem regressiva.`
-      : `${w} · Abra no Calarmi para que ele toque também no seu iPhone.`,
+    byKind({
+      alarm: `${w} · Abra no Calarmi para que ele toque também no seu ${firestore ? 'celular' : 'iPhone'}.`,
+      countdown: `${w} · Abra no Calarmi para acompanhar a contagem regressiva.`,
+      delegation: 'Aceite no Calarmi para ver e gerenciar os alarmes dessa pessoa pelo seu celular.',
+    }),
+  delegationLine: 'quer você como pessoa de confiança',
   storeLine1: 'Baixar na',
   openApp: 'Já tenho o Calarmi',
-  hint: isCountdown
+  hint: firestore
+    ? byKind({
+        alarm: 'Acabou de instalar? Toque no link de novo e entre na sua conta: o alarme é adicionado sozinho.',
+        countdown: 'Acabou de instalar? Toque no link de novo e entre na sua conta: a contagem regressiva é adicionada sozinha.',
+        delegation: 'Acabou de instalar? Toque no link de novo e entre na sua conta para aceitar.',
+      })
+    : isCountdown
     ? 'Acabou de instalar? Toque no link de novo e a contagem regressiva é adicionada sozinha.'
     : 'Acabou de instalar? Toque no link de novo e o alarme é adicionado sozinho.',
-  pitch: isCountdown
-    ? 'Conta os dias que faltam, com foto e widgets para a Tela de Início.'
-    : 'Toca mesmo no silencioso, com a tela bloqueada ou em Foco.',
-  free: 'Grátis · Sem conta · Sem configurar nada',
+  pitch: byKind({
+    alarm: firestore
+      ? 'Toca mesmo no silencioso ou com a tela bloqueada.'
+      : 'Toca mesmo no silencioso, com a tela bloqueada ou em Foco.',
+    countdown: 'Conta os dias que faltam, com foto e widgets para a Tela de Início.',
+    delegation: 'Você poderá ver e gerenciar os alarmes dessa pessoa, e o que você programar tocará no celular dela.',
+  }),
+  free: firestore ? 'Grátis · Para iPhone e Android' : 'Grátis · Sem conta · Sem configurar nada',
   badTitle: 'Este convite não é mais válido',
   badBody: 'O link está incompleto ou foi modificado. Peça para quem te convidou enviar de novo.',
   badCta: 'Conhecer o Calarmi',
@@ -77,20 +112,35 @@ const copy =
     ? pt
     : lang === 'en'
     ? {
-        eyebrow: isCountdown ? 'Countdown invitation' : 'Alarm invitation',
+        eyebrow: byKind({
+          alarm: 'Alarm invitation',
+          countdown: 'Countdown invitation',
+          delegation: 'Trusted helper invitation',
+        }),
         description: (w: string) =>
-          isCountdown
-            ? `${w} · Open it in Calarmi to follow the countdown.`
-            : `${w} · Open it in Calarmi so it rings on your iPhone too.`,
+          byKind({
+            alarm: `${w} · Open it in Calarmi so it rings on your ${firestore ? 'phone' : 'iPhone'} too.`,
+            countdown: `${w} · Open it in Calarmi to follow the countdown.`,
+            delegation: 'Accept it in Calarmi to see and manage their alarms from your phone.',
+          }),
+        delegationLine: 'wants you as their trusted helper',
         storeLine1: 'Download on the',
         openApp: 'I already have Calarmi',
-        hint: isCountdown
+        hint: firestore
+          ? byKind({
+              alarm: 'Installed it just now? Tap the link again and sign in: the alarm adds itself.',
+              countdown: 'Installed it just now? Tap the link again and sign in: the countdown adds itself.',
+              delegation: 'Installed it just now? Tap the link again and sign in to accept.',
+            })
+          : isCountdown
           ? 'Installed it just now? Tap the link again and the countdown adds itself.'
           : 'Installed it just now? Tap the link again and the alarm adds itself.',
-        pitch: isCountdown
-          ? 'Counts down the days, with a photo and Home Screen widgets.'
-          : 'Rings even on silent, locked or in Focus.',
-        free: 'Free · No account · Nothing to configure',
+        pitch: byKind({
+          alarm: firestore ? 'Rings even on silent or locked.' : 'Rings even on silent, locked or in Focus.',
+          countdown: 'Counts down the days, with a photo and Home Screen widgets.',
+          delegation: "You'll see and manage their alarms, and whatever you schedule rings on their phone.",
+        }),
+        free: firestore ? 'Free · For iPhone and Android' : 'Free · No account · Nothing to configure',
         badTitle: 'This invitation is no longer valid',
         badBody: 'The link is incomplete or has been modified. Ask whoever invited you to send it again.',
         badCta: 'Learn about Calarmi',
@@ -101,20 +151,37 @@ const copy =
         ago: (n: number) => (n === 1 ? 'day ago' : 'days ago'),
       }
     : {
-        eyebrow: isCountdown ? 'Invitación a una cuenta regresiva' : 'Invitación a una alarma',
+        eyebrow: byKind({
+          alarm: 'Invitación a una alarma',
+          countdown: 'Invitación a una cuenta regresiva',
+          delegation: 'Invitación de persona de confianza',
+        }),
         description: (w: string) =>
-          isCountdown
-            ? `${w} · Ábrela en Calarmi para seguir la cuenta regresiva.`
-            : `${w} · Ábrela en Calarmi para que también suene en tu iPhone.`,
+          byKind({
+            alarm: `${w} · Ábrela en Calarmi para que también suene en tu ${firestore ? 'teléfono' : 'iPhone'}.`,
+            countdown: `${w} · Ábrela en Calarmi para seguir la cuenta regresiva.`,
+            delegation: 'Acepta en Calarmi para ver y administrar sus alarmas desde tu teléfono.',
+          }),
+        delegationLine: 'quiere que seas su persona de confianza',
         storeLine1: 'Descargar en',
         openApp: 'Ya tengo Calarmi',
-        hint: isCountdown
+        hint: firestore
+          ? byKind({
+              alarm: '¿La acabas de instalar? Vuelve a tocar el enlace e inicia sesión: la alarma se añade sola.',
+              countdown: '¿La acabas de instalar? Vuelve a tocar el enlace e inicia sesión: la cuenta regresiva se añade sola.',
+              delegation: '¿La acabas de instalar? Vuelve a tocar el enlace e inicia sesión para aceptar.',
+            })
+          : isCountdown
           ? '¿La acabas de instalar? Vuelve a tocar el enlace y la cuenta regresiva se añade sola.'
           : '¿La acabas de instalar? Vuelve a tocar el enlace y la alarma se añade sola.',
-        pitch: isCountdown
-          ? 'Cuenta los días que faltan, con foto y widgets para tu pantalla de inicio.'
-          : 'Suena aunque el iPhone esté en silencio, bloqueado o en Concentración.',
-        free: 'Gratis · Sin cuenta · Sin configurar nada',
+        pitch: byKind({
+          alarm: firestore
+            ? 'Suena aunque el teléfono esté en silencio o bloqueado.'
+            : 'Suena aunque el iPhone esté en silencio, bloqueado o en Concentración.',
+          countdown: 'Cuenta los días que faltan, con foto y widgets para tu pantalla de inicio.',
+          delegation: 'Podrás ver y administrar sus alarmas, y lo que programes sonará en su teléfono.',
+        }),
+        free: firestore ? 'Gratis · Para iPhone y Android' : 'Gratis · Sin cuenta · Sin configurar nada',
         badTitle: 'Esta invitación ya no es válida',
         badBody: 'El enlace está incompleto o se ha modificado. Pídele a quien te invitó que te lo mande otra vez.',
         badCta: 'Conocer Calarmi',
@@ -131,14 +198,23 @@ const counterNumber = days === 0 ? '' : String(Math.abs(days));
 const counterUnit = days === 0 ? copy.today : days > 0 ? copy.unit(days) : copy.ago(-days);
 const countdownLine = days === 0 ? copy.today : `${Math.abs(days)} ${counterUnit}`;
 
-const title = invite ? invite.t : unavailable ? copy.waitTitle : copy.badTitle;
+// A trusted-people invitation's title is the sender's name.
+const title = invite
+  ? isDelegation
+    ? `${invite.t} ${copy.delegationLine}`
+    : invite.t
+  : unavailable
+  ? copy.waitTitle
+  : copy.badTitle;
 const description = invite
-  ? copy.description(isCountdown ? `${countdownLine} · ${formatCountdownDay(invite)}` : formatWhen(invite))
+  ? copy.description(
+      isCountdown ? `${countdownLine} · ${formatCountdownDay(invite)}` : isDelegation ? '' : formatWhen(invite),
+    )
   : unavailable
   ? copy.waitBody
   : copy.badBody;
 // The app can still open the link while its details can't be read.
-const canOpenApp = invite !== null || unavailable;
+const canOpenApp = invite !== null || (unavailable && data !== '');
 
 // Built from `site` rather than `Astro.url.href`: on Vercel the request URL's
 // host arrives as `localhost`.
@@ -148,19 +224,35 @@ const canOpenApp = invite !== null || unavailable;
 // Por lo mismo, la app recibe la invitación en JSON aunque el enlace sea solo el token del
 // share (`appSegment`): las versiones anteriores a la 1.0.18 no saben leer el token.
 const INVITE_ORIGIN = 'https://calarm-puce.vercel.app';
-const appData = invite ? appSegment(invite, data) : data;
-const inviteUrl = new URL(`/${path}/${appData}/`, INVITE_ORIGIN).href;
-const appBanner = `app-id=${APP_STORE_ID}, app-argument=${inviteUrl}`;
+// Una invitación de Firestore solo la abren la 1.1 en adelante, que ya conocen el dominio
+// canónico y leen el token tal cual.
+const site = Astro.site ?? new URL('https://calarmi.mathyusolutions.com');
+const appData = firestore ? data : invite ? appSegment(invite, data) : data;
+const inviteUrl = new URL(`/${path}/${appData}/`, firestore ? site : INVITE_ORIGIN).href;
+const appBanner = canOpenApp ? `app-id=${APP_STORE_ID}, app-argument=${inviteUrl}` : `app-id=${APP_STORE_ID}`;
 
 // Second door into the app. A universal link can't be triggered from a page on
 // the very domain it belongs to — iOS deliberately ignores that — so "I already
 // have Calarmi" has to go through the custom scheme instead.
-const appSchemeUrl = `calarm://${path}/${appData}/`;
+const appSchemeUrl = firestore ? `calarm://s/${data}` : `calarm://${path}/${appData}/`;
+
+// On Android (Firestore invitations only) the same button is an intent naming
+// the app's package: Chrome opens Calarmi even if the App Link wasn't verified,
+// and without the app it goes to the Android beta page instead. A small script
+// below swaps it in, since the server can't tell the two phones apart reliably.
+const betaUrl = new URL(pageHref('beta', lang), site).href;
+const androidAppUrl = firestore
+  ? `intent://${site.host}/s/${data}/#Intent;scheme=https;package=${PLAY_PACKAGE};S.browser_fallback_url=${encodeURIComponent(betaUrl)};end`
+  : undefined;
 
 // The tile shows the alarm's own icon when it isn't an emoji: the look-alike
-// of the sender's SF Symbol, or the alarm clock (an hourglass for a countdown)
-// for one the site can't draw.
-const fallbackGlyph = isCountdown ? HOURGLASS_GLYPH : ALARM_CLOCK_GLYPH;
+// of the sender's SF Symbol, or the alarm clock (an hourglass for a countdown,
+// two people for a trusted-people list) for one the site can't draw.
+const fallbackGlyph = isCountdown
+  ? HOURGLASS_GLYPH
+  : isDelegation
+  ? (glyphFor('person.2.fill') ?? ALARM_CLOCK_GLYPH)
+  : ALARM_CLOCK_GLYPH;
 const glyph = invite ? (glyphFor(invite.y) ?? fallbackGlyph) : fallbackGlyph;
 
 // The photo, when the link carries one: it fills the tile here and on the
@@ -173,7 +265,7 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
   htmlLang={lang === 'pt' ? 'pt-BR' : undefined}
   title={title}
   description={description}
-  ogImage={invite ? `/card/${data}/${cardQuery}` : '/og-image.png'}
+  ogImage={invite ? `/card/${firestore ? 's/' : ''}${data}/${cardQuery}` : '/og-image.png'}
   noindex={true}
   appBanner={appBanner}
 >
@@ -216,6 +308,8 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
                 </p>
                 <p class="day">{formatCountdownDay(invite)}</p>
               </>
+            ) : isDelegation ? (
+              <p class="day">{copy.delegationLine}</p>
             ) : (
               <>
                 <p class="day">{formatDay(invite)}</p>
@@ -245,7 +339,15 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
           >
         </a>
 
-        {canOpenApp && <a class="open-app" href={appSchemeUrl}>{copy.openApp}</a>}
+        {firestore && canOpenApp && <AndroidBetaButton lang={lang} />}
+
+        {
+          canOpenApp && (
+            <a class="open-app" href={appSchemeUrl} data-android-href={androidAppUrl}>
+              {copy.openApp}
+            </a>
+          )
+        }
       </div>
 
       {invite && <p class="pitch">{copy.pitch}</p>}
@@ -254,6 +356,20 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
     {invite && <p class="hint">{copy.hint}</p>}
     {invite && <p class="free">{copy.free}</p>}
   </main>
+
+  {
+    firestore && canOpenApp && (
+      <script is:inline>
+        // Android: «Ya tengo Calarmi» opens the Android app, and its button goes first.
+        if (/android/i.test(navigator.userAgent)) {
+          document.documentElement.classList.add('is-android');
+          document.querySelectorAll('[data-android-href]').forEach(function (link) {
+            link.href = link.dataset.androidHref;
+          });
+        }
+      </script>
+    )
+  }
 </Layout>
 
 <style>
@@ -393,6 +509,10 @@ const photoSrc = photo ? `data:image/jpeg;base64,${photo.toString('base64')}` : 
   /* `.store-btn` itself is the shared one from the landing page. */
   .actions :global(.store-btn) {
     text-decoration: none;
+  }
+  /* On an Android phone its own button leads (see the script at the end). */
+  :global(html.is-android) .actions :global(.android-beta) {
+    order: -1;
   }
 
   .open-app {

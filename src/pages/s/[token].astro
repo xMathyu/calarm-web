@@ -1,0 +1,37 @@
+---
+/**
+ * A Firestore invitation: `/s/<token>/`, the link the apps make since 1.1
+ * (`InviteLink.make(token:)` on iOS, `InviteLinks.url` on Android). The token
+ * is the id of `invites/{token}`, whose `kind` says whether it's an alarm, a
+ * countdown or a trusted-people list. See `lib/firestore.ts`.
+ * The page itself is `components/InvitePage.astro`; this route loads the
+ * invitation and sets the status. Rendered per request.
+ */
+export const prerender = false;
+
+import InvitePage from '../../components/InvitePage.astro';
+import { isInviteToken } from '../../lib/firestore';
+import { loadFirestoreInvite } from '../../lib/loadInvite';
+
+const token = Astro.params.token;
+const loaded = await loadFirestoreInvite(token);
+
+// A malformed or withdrawn link still deserves a real page, not a 500. One
+// Firestore couldn't answer for gets a generic invitation instead.
+if (!loaded.invite && !loaded.unavailable) {
+  Astro.response.status = 404;
+}
+if (loaded.cacheControl) {
+  Astro.response.headers.set('Cache-Control', loaded.cacheControl);
+}
+---
+
+<InvitePage
+  invite={loaded.invite}
+  data={isInviteToken(token) ? token : ''}
+  path="s"
+  kind={loaded.kind}
+  photo={loaded.invite ? loaded.photo : undefined}
+  cardQuery={loaded.cardQuery}
+  unavailable={loaded.unavailable}
+/>

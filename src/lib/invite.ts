@@ -10,6 +10,10 @@
  *
  * Either way nothing is stored on this site. Keep both in sync with
  * `InviteLink.swift` in the iOS app — it is the same contract, written twice.
+ *
+ * Invitations made since app 1.1 (iOS and Android) live at `/s/<token>/`
+ * instead, read from Firestore (`firestore.ts`). They land in the same
+ * `InvitePayload` so the page and the card draw them the same way.
  */
 
 /** Version of the JSON links. Bumped only on a breaking change. */
@@ -17,6 +21,9 @@ export const INVITE_VERSION = 1;
 
 /** `v` of an invitation read from CloudKit through a share-token link. */
 export const SHARE_LINK_VERSION = 2;
+
+/** `v` of an invitation read from Firestore (`/s/<token>/`, app 1.1+). */
+export const FIRESTORE_LINK_VERSION = 3;
 
 /** Only CloudKit share links may be carried, see `decodeInvite`. */
 const SHARE_URL_PREFIX = 'https://www.icloud.com/share/';
@@ -54,8 +61,12 @@ export interface InvitePayload {
   e?: string;
   /** Otherwise the SF Symbol name of its icon; `icons.ts` draws a look-alike. */
   y?: string;
-  /** The CloudKit share URL the app needs in order to accept the invite. */
-  s: string;
+  /**
+   * The CloudKit share URL the app needs in order to accept the invite. Always
+   * there in `/i/` and `/c/` links; absent in a Firestore invitation (`/s/`),
+   * whose token is all the app needs.
+   */
+  s?: string;
   /** `'c'` for a countdown (its links live under `/c/`); absent for an alarm. */
   k?: 'c';
   /** Countdowns only: whether `d` carries a time of day worth showing. */
@@ -107,10 +118,19 @@ export function decodeInvite(data: string | undefined): InvitePayload | null {
  * CloudKit): both are written by whoever sent the link, so neither is trusted.
  */
 export function cleanInvite(p: Partial<InvitePayload>): InvitePayload | null {
+  if (typeof p.s !== 'string' || !p.s.startsWith(SHARE_URL_PREFIX)) return null;
+  const fields = cleanFields(p);
+  return fields && { ...fields, s: p.s };
+}
+
+/**
+ * Checks and trims everything but the share URL. A Firestore invitation has
+ * none; it goes through this directly.
+ */
+export function cleanFields(p: Partial<InvitePayload>): InvitePayload | null {
   if (typeof p.v !== 'number') return null;
   if (typeof p.t !== 'string' || p.t.trim() === '') return null;
   if (typeof p.d !== 'string' || Number.isNaN(Date.parse(p.d))) return null;
-  if (typeof p.s !== 'string' || !p.s.startsWith(SHARE_URL_PREFIX)) return null;
 
   return {
     v: p.v,
@@ -126,7 +146,6 @@ export function cleanInvite(p: Partial<InvitePayload>): InvitePayload | null {
     e: typeof p.e === 'string' && p.e.length > 0 && p.e.length <= 8 ? p.e : undefined,
     // SF Symbol names are lowercase words joined by dots, nothing else.
     y: typeof p.y === 'string' && /^[a-z0-9.]{1,48}$/.test(p.y) ? p.y : undefined,
-    s: p.s,
     k: p.k === 'c' ? 'c' : undefined,
     h: p.h === true ? true : p.h === false ? false : undefined,
   };

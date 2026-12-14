@@ -260,7 +260,7 @@ function instantOf(year: number, month: number, day: number, hour: number, minut
  * can use. It's someone else's image: sharp decodes it with a pixel cap, and
  * anything that isn't a readable JPEG is dropped (the icon is drawn instead).
  */
-async function shrinkPhoto(value: unknown): Promise<Buffer | undefined> {
+export async function shrinkPhoto(value: unknown): Promise<Buffer | undefined> {
   if (typeof value !== 'string' || value === '') return undefined;
   const bytes = Buffer.from(value, 'base64');
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return undefined;
