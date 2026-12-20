@@ -59,6 +59,8 @@ export interface LandingCopy {
   };
   usesLabel: string;
   uses: string[];
+  /** The 27-second promo video (English, with music). */
+  video: { eyebrow: string; title: string; sub: string; label: string; note?: string };
   features: Feature[];
   bento: { title: string; items: BentoItem[] };
   pricing: {
@@ -110,6 +112,13 @@ const es: LandingCopy = {
     'La cita con el dentista',
     'El viaje a Japón',
   ],
+  video: {
+    eyebrow: 'En 27 segundos',
+    title: 'Mírala en acción.',
+    sub: 'Suena aunque el iPhone esté en silencio, se apaga con un reto y te avisa de lo que de verdad importa.',
+    label: 'Video de Calarmi en 27 segundos',
+    note: 'Video en inglés.',
+  },
   features: [
     {
       id: 'retos',
@@ -255,6 +264,12 @@ const en: LandingCopy = {
     'The dentist',
     'The trip to Japan',
   ],
+  video: {
+    eyebrow: 'In 27 seconds',
+    title: 'See it in action.',
+    sub: 'It rings even on silent, turns off with a challenge and keeps you on top of what really matters.',
+    label: 'Calarmi in 27 seconds',
+  },
   features: [
     {
       id: 'challenges',
@@ -403,6 +418,13 @@ const pt: LandingCopy = {
     'A consulta no dentista',
     'A viagem para o Japão',
   ],
+  video: {
+    eyebrow: 'Em 27 segundos',
+    title: 'Veja em ação.',
+    sub: 'Toca mesmo com o iPhone no silencioso, desliga com um desafio e te lembra do que realmente importa.',
+    label: 'Vídeo do Calarmi em 27 segundos',
+    note: 'Vídeo em inglês.',
+  },
   features: [
     {
       id: 'desafios',
@@ -537,6 +559,13 @@ const de: LandingCopy = {
     'Der Zahnarzttermin',
     'Die Reise nach Japan',
   ],
+  video: {
+    eyebrow: 'In 27 Sekunden',
+    title: 'So sieht’s aus.',
+    sub: 'Klingelt auch, wenn dein iPhone stumm ist, geht nur mit einer Aufgabe aus und erinnert dich an das, was wirklich zählt.',
+    label: 'Calarmi in 27 Sekunden',
+    note: 'Video auf Englisch.',
+  },
   features: [
     {
       id: 'aufgaben',

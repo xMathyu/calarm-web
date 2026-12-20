@@ -86,6 +86,37 @@ const homeHrefs = pageHrefs('home');
     </div>
   </section>
 
+  <!-- ================= PROMO VIDEO ================= -->
+  <section id="video" class="promo">
+    <div class="wrap promo-grid">
+      <div class="promo-copy" data-rise>
+        <p class="eyebrow">{c.video.eyebrow}</p>
+        <h2>{c.video.title}</h2>
+        <p class="body">{c.video.sub}</p>
+        {c.video.note && <p class="promo-note">{c.video.note}</p>}
+      </div>
+      <div class="promo-frame" data-rise>
+        <div class="promo-glow" aria-hidden="true"></div>
+        <video
+          class="promo-video"
+          data-promo-video
+          controls
+          muted
+          loop
+          playsinline
+          preload="none"
+          width="1080"
+          height="1080"
+          poster="/video/calarmi-promo-poster.jpg"
+          aria-label={c.video.label}
+        >
+          <source src="/video/calarmi-promo-720.mp4" type="video/mp4" media="(max-width: 640px)" />
+          <source src="/video/calarmi-promo-1080.mp4" type="video/mp4" />
+        </video>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= FEATURE STORIES ================= -->
   <section id="features" class="features">
     {
@@ -227,6 +258,32 @@ const homeHrefs = pageHrefs('home');
 <script>
   import { initMotion } from '../lib/motion';
   initMotion();
+
+  // The promo video plays muted while it is on screen and pauses when it
+  // leaves; the controls let visitors turn the sound on. Nothing plays by
+  // itself for visitors who prefer reduced motion.
+  const promo = document.querySelector<HTMLVideoElement>('[data-promo-video]');
+  if (promo && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let userPaused = false;
+    promo.addEventListener('pause', () => {
+      if (promo.dataset.autoPausing !== '1') userPaused = true;
+    });
+    promo.addEventListener('play', () => {
+      userPaused = false;
+    });
+    new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+          if (!userPaused && promo.paused) promo.play().catch(() => {});
+        } else if (!promo.paused) {
+          promo.dataset.autoPausing = '1';
+          promo.pause();
+          delete promo.dataset.autoPausing;
+        }
+      },
+      { threshold: [0, 0.5] },
+    ).observe(promo);
+  }
 </script>
 
 <style>
@@ -461,6 +518,56 @@ const homeHrefs = pageHrefs('home');
     font-weight: 600;
     font-size: 16px;
     color: #e6dad3;
+  }
+
+  /* ---------- promo video ---------- */
+  .promo {
+    padding: 72px 0 24px;
+    scroll-margin-top: 72px;
+  }
+  .promo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 56px;
+  }
+  .promo-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .promo-copy h2 {
+    font-size: clamp(38px, 4.6vw, 62px);
+  }
+  .promo-copy .body {
+    max-width: 30em;
+  }
+  .promo-note {
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .promo-frame {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+  }
+  .promo-glow {
+    position: absolute;
+    inset: -14%;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(255, 106, 43, 0.32), transparent 70%);
+    pointer-events: none;
+  }
+  .promo-video {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--hair-2);
+    background: #0b0807;
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55);
   }
 
   /* ---------- feature stories ---------- */
@@ -802,10 +909,20 @@ const homeHrefs = pageHrefs('home');
       grid-column: 1 / -1;
       justify-content: center;
     }
+    .promo-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 36px;
+    }
   }
   @media (max-width: 640px) {
     .hero {
       padding-top: 110px;
+    }
+    .promo {
+      padding: 48px 0 8px;
+    }
+    .promo-video {
+      border-radius: var(--r-md);
     }
     .hero-visual {
       height: 560px;
