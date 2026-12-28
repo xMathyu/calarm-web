@@ -3,8 +3,8 @@
  * itself lives in `lib/card.ts`.
  *
  * Served extension-less on purpose: the site uses `trailingSlash: 'always'`,
- * which would turn `/card/x.png` into `/card/x.png/` and collide with Vercel's
- * own redirect back to the extension-less form. Crawlers read the Content-Type.
+ * and a page address with an extension never gets one. Crawlers read the
+ * Content-Type.
  */
 export const prerender = false;
 

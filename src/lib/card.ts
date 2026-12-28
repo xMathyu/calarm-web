@@ -3,18 +3,23 @@
  * function of the decoded link.
  *
  * Deliberately text-free: rendering the alarm's name into the PNG would mean
- * shipping font files into the serverless function, and link previews already
- * show the name and time as text from `og:title` / `og:description`. So this
- * draws the tinted tile the app uses for the alarm's avatar — with the alarm's
- * own icon in it, the way the sender sees it: their photo filling the tile,
- * the emoji they picked (drawn from Twemoji's SVGs, fetched at render time,
- * since the function has no emoji font either), or the look-alike of their SF
- * Symbol (`icons.ts`). The alarm clock stays as the fallback for anything
- * else, offline included.
+ * shipping font files into the Worker, and link previews already show the name
+ * and time as text from `og:title` / `og:description`. So this draws the
+ * tinted tile the app uses for the alarm's avatar — with the alarm's own icon
+ * in it, the way the sender sees it: their photo filling the tile, the emoji
+ * they picked (drawn from Twemoji's SVGs, fetched at render time, since the
+ * Worker has no emoji font either), or the look-alike of their SF Symbol
+ * (`icons.ts`). The alarm clock stays as the fallback for anything else,
+ * offline included.
+ *
+ * The SVG becomes a PNG with resvg, compiled to WebAssembly: native libraries
+ * such as sharp don't run in a Worker.
  */
-import sharp from 'sharp';
+import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import type { InvitePayload } from './invite';
 import { ALARM_CLOCK_GLYPH, HOURGLASS_GLYPH, glyphFor, twemojiURL } from './icons';
+import { jpegSize } from './photo';
 
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
@@ -27,48 +32,59 @@ const EMOJI_BOX = 180;
 const CX = CARD_WIDTH / 2;
 const CY = CARD_HEIGHT / 2;
 
-/** Pixels sharp may decode from a link's photo: the app sends 64×64. */
+/** Pixels a link's photo may have: the app sends 64×64, and a token's comes at 256×256. */
 const MAX_PHOTO_PIXELS = 512 * 512;
 
+/** resvg is set up once per Worker instance. */
+let ready: Promise<void> | undefined;
+
 /** The finished PNG. A malformed link still gets a card: the generic tile. */
-export async function renderCard(invite: InvitePayload | null, photo?: Buffer): Promise<Buffer> {
+export async function renderCard(invite: InvitePayload | null, photo?: Buffer): Promise<Uint8Array> {
   const tint = invite?.c ?? DEFAULT_TINT;
-  if (invite && photo) {
-    const card = await photoCard(tint, photo);
-    if (card) return card;
-  }
   const fallback = invite?.k === 'c' ? HOURGLASS_GLYPH : ALARM_CLOCK_GLYPH;
-  const art = (invite?.e ? await emojiArt(invite.e) : undefined) ?? glyphArt(glyphFor(invite?.y) ?? fallback);
-  return sharp(Buffer.from(cardSVG(tint, art))).png().toBuffer();
+  const symbol = glyphArt(glyphFor(invite?.y) ?? fallback);
+  const art =
+    (invite && photo ? photoArt(photo, symbol) : undefined) ?? (invite?.e ? await emojiArt(invite.e) : undefined);
+  await (ready ??= initWasm(resvgWasm));
+  try {
+    return toPNG(cardSVG(tint, art ?? symbol));
+  } catch (error) {
+    // An emoji file resvg can't read: the symbol, never a broken card.
+    console.error('[card] could not be drawn:', error);
+    return toPNG(cardSVG(tint, symbol));
+  }
+}
+
+function toPNG(svg: string): Uint8Array {
+  const drawing = new Resvg(svg, { font: { loadSystemFonts: false } });
+  try {
+    const image = drawing.render();
+    try {
+      return image.asPng();
+    } finally {
+      image.free();
+    }
+  } finally {
+    drawing.free();
+  }
 }
 
 /**
- * The card with the alarm's photo as the tile, rounded like the tile. It's
- * composited by sharp instead of embedded in the SVG, so librsvg never sees
- * untrusted image data; a JPEG sharp can't read (or one claiming a huge size)
- * yields `undefined`, and the caller draws the symbol card instead.
+ * The alarm's photo as the tile, rounded like the tile. It's someone else's
+ * image, so one claiming a huge size is left out before resvg decodes it. The
+ * symbol goes underneath: it's what shows if resvg can't read the JPEG.
  */
-async function photoCard(tint: string, photo: Buffer): Promise<Buffer | undefined> {
-  try {
-    const mask = Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}"><rect width="${TILE}" height="${TILE}" rx="58" fill="#fff"/></svg>`,
-    );
-    const tile = await sharp(photo, { limitInputPixels: MAX_PHOTO_PIXELS })
-      .resize(TILE, TILE, { fit: 'cover' })
-      .ensureAlpha()
-      .composite([{ input: mask, blend: 'dest-in' }])
-      .png()
-      .toBuffer();
-    return await sharp(Buffer.from(cardSVG(tint, '')))
-      .composite([{ input: tile, left: CX - TILE / 2, top: CY - TILE / 2 }])
-      .png()
-      .toBuffer();
-  } catch {
-    return undefined;
-  }
+function photoArt(photo: Buffer, symbol: string): string | undefined {
+  const size = jpegSize(photo);
+  if (!size || size.width * size.height > MAX_PHOTO_PIXELS) return undefined;
+  const x = CX - TILE / 2;
+  const y = CY - TILE / 2;
+  return `${symbol}
+  <clipPath id="photo"><rect x="${x}" y="${y}" width="${TILE}" height="${TILE}" rx="58"/></clipPath>
+  <image x="${x}" y="${y}" width="${TILE}" height="${TILE}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo)" href="data:image/jpeg;base64,${photo.toString('base64')}"/>`;
 }
 
-/** The whole card as SVG. No `<text>` anywhere — librsvg would need system fonts. */
+/** The whole card as SVG. No `<text>` anywhere — resvg would need font files. */
 export function cardSVG(tint: string, art: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
   <defs>

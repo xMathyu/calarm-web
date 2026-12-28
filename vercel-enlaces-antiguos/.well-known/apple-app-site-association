@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["5QGSG9RD22.MathyuSolutions.Calarm"],
+        "components": [
+          { "/": "/i/*", "comment": "Invitacion a una alarma" },
+          { "/": "/c/*", "comment": "Invitacion a una cuenta regresiva" },
+          { "/": "/s/*", "comment": "Invitacion de Firestore (1.1+): alarma, cuenta regresiva o personas de confianza" }
+        ]
+      }
+    ]
+  }
+}

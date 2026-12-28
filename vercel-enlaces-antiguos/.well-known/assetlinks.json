@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mathyusolutions.calarmi",
+      "sha256_cert_fingerprints": [
+        "8E:E4:7D:6B:C9:C1:42:D7:75:1D:C8:FA:58:34:CF:1E:4A:A5:D2:0A:39:43:37:57:68:26:33:0C:32:AF:77:82",
+        "DC:6C:65:5C:9A:FD:A6:47:E1:8A:AE:33:F5:58:2E:D0:49:08:E9:56:C9:ED:77:FD:FE:C0:19:E9:A9:F7:40:FB",
+        "F3:CB:71:B2:6A:55:9F:BB:A8:25:1C:ED:FD:3B:D2:3E:36:F9:52:34:D3:95:7C:B1:00:A4:5D:49:05:5C:A9:5B"
+      ]
+    }
+  }
+]

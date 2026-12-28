@@ -1,7 +1,10 @@
 # build output
 dist/
-# adapter output (Vercel builds this itself)
+# adapter output
 .vercel/
+.wrangler/
+# local values for wrangler dev
+.dev.vars
 # generated types
 .astro/
 # dependencies

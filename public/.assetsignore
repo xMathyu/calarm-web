@@ -1,0 +1,3 @@
+# Built for the Worker, not files to serve
+_worker.js
+_routes.json

@@ -14,8 +14,9 @@
  * Field names here are a contract with the apps (calarmi-firebase/DESIGN.md ›
  * Enlaces). Nothing is stored on this site.
  */
-import { nextAnniversary, shrinkPhoto } from './cloudkit';
+import { nextAnniversary } from './cloudkit';
 import { cleanFields, FIRESTORE_LINK_VERSION, isoInstant, isValidTimeZone, type InvitePayload } from './invite';
+import { shrinkPhoto } from './photo';
 
 const PROJECT = 'calarmi';
 const DOCUMENTS_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
@@ -31,7 +32,7 @@ const INVITE_TOKEN = /^[A-Za-z0-9]{22}$/;
 /** Link-preview crawlers give up after a few seconds; better a generic page. */
 const TIMEOUT_MS = 3500;
 
-/** How long a lookup is reused inside one function instance. */
+/** How long a lookup is reused inside one Worker instance. */
 const CACHE_MS = 60_000;
 const CACHE_ENTRIES = 500;
 

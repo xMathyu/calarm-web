@@ -195,8 +195,8 @@ const MAX_PHOTO_CHARS = 4096;
  * and so it isn't base64-encoded twice.
  *
  * Attacker-controlled like the rest of the link: only something bounded and
- * shaped like a JPEG gets through, and its consumers (sharp with a pixel
- * limit, the browser) treat it as an untrusted image.
+ * shaped like a JPEG gets through, and its consumers (the card, with a pixel
+ * limit, and the browser) treat it as an untrusted image.
  */
 export function decodePhoto(value: string | null | undefined): Buffer | undefined {
   if (!value || value.length > MAX_PHOTO_CHARS || !/^[A-Za-z0-9_-]+$/.test(value)) return undefined;

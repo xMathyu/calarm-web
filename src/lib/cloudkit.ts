@@ -14,7 +14,6 @@
  * now, so an edited title or date shows up on links already sent, and a share
  * the owner stopped shows as no longer valid.
  */
-import sharp from 'sharp';
 import {
   cleanInvite,
   isoInstant,
@@ -23,6 +22,7 @@ import {
   SHARE_LINK_VERSION,
   type InvitePayload,
 } from './invite';
+import { shrinkPhoto } from './photo';
 
 const CONTAINER = 'iCloud.MathyuSolutions.Calarm';
 const RESOLVE_URL = `https://api.apple-cloudkit.com/database/1/${CONTAINER}/production/public/records/resolve`;
@@ -30,17 +30,12 @@ const RESOLVE_URL = `https://api.apple-cloudkit.com/database/1/${CONTAINER}/prod
 /** Link-preview crawlers give up after a few seconds; better a generic page. */
 const TIMEOUT_MS = 3500;
 
-/** How long a lookup is reused inside one function instance. */
+/** How long a lookup is reused inside one Worker instance. */
 const CACHE_MS = 60_000;
 const CACHE_ENTRIES = 500;
 
 /** Seconds from 1970 to 2001: the app's `JSONEncoder` writes dates from 2001. */
 const FOUNDATION_EPOCH = 978_307_200;
-
-/** The photo is shrunk to this square before anything else draws it. */
-const PHOTO_SIZE = 256;
-/** Pixels sharp may decode from a record's photo: the app sends up to 1080². */
-const MAX_PHOTO_PIXELS = 4096 * 4096;
 
 export type ShareLookup =
   /** `tag` changes whenever the record does: it versions the card's URL. */
@@ -253,24 +248,4 @@ function instantOf(year: number, month: number, day: number, hour: number, minut
   const second = asUTC - offsetAt(instant);
   if (second !== instant) instant = second;
   return instant;
-}
-
-/**
- * The record's photo, square and small, as a JPEG both the page and the card
- * can use. It's someone else's image: sharp decodes it with a pixel cap, and
- * anything that isn't a readable JPEG is dropped (the icon is drawn instead).
- */
-export async function shrinkPhoto(value: unknown): Promise<Buffer | undefined> {
-  if (typeof value !== 'string' || value === '') return undefined;
-  const bytes = Buffer.from(value, 'base64');
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return undefined;
-  try {
-    return await sharp(bytes, { limitInputPixels: MAX_PHOTO_PIXELS })
-      .rotate()
-      .resize(PHOTO_SIZE, PHOTO_SIZE, { fit: 'cover' })
-      .jpeg({ quality: 80 })
-      .toBuffer();
-  } catch {
-    return undefined;
-  }
 }

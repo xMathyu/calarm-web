@@ -216,8 +216,8 @@ const description = invite
 // The app can still open the link while its details can't be read.
 const canOpenApp = invite !== null || (unavailable && data !== '');
 
-// Built from `site` rather than `Astro.url.href`: on Vercel the request URL's
-// host arrives as `localhost`.
+// Built from `site` rather than `Astro.url.href`: whatever host the request came
+// through, the links are the canonical ones.
 // El app-argument del banner usa SIEMPRE el host antiguo: es el único que conocen todas
 // las versiones de la app (las anteriores a la 1.0.17 solo aceptan ese en `applinks:` y en
 // `InviteLink`), así que no puede seguir al dominio canónico de la web.

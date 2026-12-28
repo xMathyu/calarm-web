@@ -10,10 +10,17 @@ Este proyecto usa **pnpm**.
 pnpm install      # instalar dependencias
 pnpm dev          # servidor de desarrollo (http://localhost:4321)
 pnpm build        # build de producción → ./dist
-pnpm preview      # servir el build localmente
+pnpm preview      # el build en el Worker, en local (http://localhost:8787)
 ```
 
 > La config de pnpm vive en `pnpm-workspace.yaml` (pnpm 11 ya no la lee de `.npmrc` ni de `package.json`). Ahí se autorizan los scripts de build de `sharp`/`esbuild` (`allowBuilds`), necesarios para la optimización de imágenes.
+
+## Publicación (Cloudflare Workers)
+
+`pnpm build` y `pnpm exec wrangler deploy` (Worker `calarmi-web`, ver `wrangler.jsonc`). Las páginas son archivos estáticos; las invitaciones (`/i/`, `/c/`, `/s/`) y su tarjeta (`/card/`) las dibuja el Worker (`cloudflare/worker.mjs`).
+
+- `CLOUDKIT_API_TOKEN` es un secreto del Worker. En local va en `.dev.vars`.
+- `calarm-puce.vercel.app` y `calarmi.vercel.app` viven en Vercel: están en invitaciones ya enviadas y en los `applinks:` de la app. [`vercel-enlaces-antiguos/`](vercel-enlaces-antiguos/) es ese proyecto: sirve `/.well-known/` y manda el resto a calarmi.mathyusolutions.com. No lo borres.
 
 ## Estructura
 
