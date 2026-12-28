@@ -1,0 +1,15 @@
+/*
+  Strict-Transport-Security: max-age=63072000
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
+/.well-known/assetlinks.json
+  Content-Type: application/json
+
+# The test address stays out of search engines
+https://:worker.:account.workers.dev/*
+  X-Robots-Tag: noindex

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Internal sales deck — functional but not meant for search indexing.
+Disallow: /pitch-deck.html
+
+Sitemap: https://calarmi.mathyusolutions.com/sitemap-index.xml
