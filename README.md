@@ -19,10 +19,10 @@ pnpm preview      # el build en el Worker, en local (http://localhost:8787)
 
 `pnpm build` y `pnpm exec wrangler deploy` (Worker `calarmi-web`, ver `wrangler.jsonc`). Las páginas son archivos estáticos; las invitaciones (`/i/`, `/c/`, `/s/`) y su tarjeta (`/card/`) las dibuja el Worker (`cloudflare/worker.mjs`).
 
-- Cloudflare compila y publica solo la rama que tenga configurada el Worker (hoy `feat/cloudflare`, en su dirección de prueba).
-- No fusiones esta rama en `main` mientras Vercel publique `main`: ese build ya no sirve las invitaciones.
+- Cloudflare compila y publica `main` solo, con cada push, en calarmi.mathyusolutions.com.
+- Vercel ya no publica este repo (`vercel.json`, `git.deploymentEnabled: false`): este build no sirve las invitaciones ahí. Su proyecto `calarmi` se queda en la última publicación hecha para Vercel (commit 27ad6c3). No borres esa línea ni vuelvas a publicarlo desde Vercel.
 - `CLOUDKIT_API_TOKEN` es un secreto del Worker. En local va en `.dev.vars`.
-- `calarm-puce.vercel.app` y `calarmi.vercel.app` viven en Vercel: están en invitaciones ya enviadas y en los `applinks:` de la app. [`vercel-enlaces-antiguos/`](vercel-enlaces-antiguos/) es ese proyecto: sirve `/.well-known/` y manda el resto a calarmi.mathyusolutions.com. No lo borres.
+- `calarm-puce.vercel.app` y `calarmi.vercel.app` siguen en Vercel y no se pueden apagar: están en las invitaciones ya enviadas, en las nuevas (`INVITE_ORIGIN`) y en los `applinks:` de la app. Hoy las atiende esa última publicación. [`vercel-enlaces-antiguos/`](vercel-enlaces-antiguos/) es el proyecto mínimo que puede reemplazarla: sirve `/.well-known/` y manda el resto a calarmi.mathyusolutions.com.
 
 ## Estructura
 
