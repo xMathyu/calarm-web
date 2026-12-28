@@ -9,3 +9,7 @@
 
 /.well-known/assetlinks.json
   Content-Type: application/json
+
+# The test address stays out of search engines
+https://:worker.:account.workers.dev/*
+  X-Robots-Tag: noindex
